@@ -1,0 +1,11 @@
+{
+  "appId": "io.github.nemohk.doihinhmeta",
+  "appName": "Hỗ trợ TFT",
+  "webDir": "www",
+  "backgroundColor": "#151a24",
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}
