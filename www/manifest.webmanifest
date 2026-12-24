@@ -1,0 +1,18 @@
+{
+  "name": "Hỗ trợ TFT",
+  "short_name": "Hỗ trợ TFT",
+  "description": "Đội hình, tướng và đồ Đấu Trường Chân Lý, cập nhật hằng ngày",
+  "lang": "vi",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#151a24",
+  "theme_color": "#151a24",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-che.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
