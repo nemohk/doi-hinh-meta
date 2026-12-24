@@ -1,0 +1,37 @@
+name: Dong goi Android (ban thu)
+# Chạy khi bấm tay. Ra file APK để cài thử, chưa phải bản nộp Google Play.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: pip install "pillow==13.*"
+      # Kèm sẵn số liệu và ảnh mới nhất trong app
+      - run: python so_lieu/web.py
+      - run: cp -r www dong_goi/www
+      - working-directory: dong_goi
+        run: |
+          npm install --no-audit --no-fund
+          npx cap add android
+          python bieu_tuong.py
+      - working-directory: dong_goi/android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ho-tro-tft-apk
+          path: dong_goi/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
