@@ -1,12 +1,13 @@
 "use strict";
-// Khi đóng gói lên cửa hàng, điền địa chỉ máy chủ dữ liệu vào đây. Để trống: lấy cùng chỗ với app.
-const NGUON = "";
+// Bản web lấy số liệu cùng chỗ với trang. App đã đóng gói có sẵn số liệu lúc đóng gói, rồi tải bản mới từ MANG.
+const GOI = !!window.Capacitor?.isNativePlatform?.();
+const MANG = "https://nemohk.github.io/doi-hinh-meta/";
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const so = (x, le = 1) => x.toFixed(le).replace(".", ",");
 const nghin = x => String(x).replace(/\B(?=(\d{3})+$)/g, ".");
 const gon = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
-const anh = (loai, ma) => `${NGUON}anh/${loai}_${encodeURIComponent(ma)}.webp`;
+const anh = (loai, ma) => `anh/${loai}_${encodeURIComponent(ma)}.webp`;
 
 let D, capXem = {}, chiNoi = false, tim = { doi: "", tuong: "", do: "" }, cuon = {}, truoc = "";
 
@@ -182,16 +183,36 @@ async function chep(chu) {
 }
 
 async function tai() {
-  const r = await fetch(NGUON + "du_lieu/meta.json", { cache: "no-store" });
+  if (!GOI) return hien(await doc(""));
+  if (!D) {
+    let luu = null;
+    try { luu = JSON.parse(localStorage.getItem("meta")); } catch { /* bản lưu hỏng: dùng bản kèm app */ }
+    const kem = await doc("");
+    hien(luu && new Date(luu.luc) > new Date(kem.luc) ? luu : kem);
+  }
+  const moi = await doc(MANG).catch(() => null); // mất mạng: giữ bản đang có
+  if (!moi || new Date(moi.luc) <= new Date(D.luc)) return;
+  hien(moi);
+  try { localStorage.setItem("meta", JSON.stringify(moi)); } catch { /* máy hết chỗ: lần sau tải lại */ }
+}
+async function doc(goc) {
+  const r = await fetch(goc + "du_lieu/meta.json", { cache: "no-store" });
   if (!r.ok) throw new Error(r.status);
-  const m = await r.json();
+  return r.json();
+}
+function hien(m) {
   if (D && m.luc === D.luc) return;
   const lanDau = !D;
   D = m; gopDo();
   if (lanDau) { dang = location.hash; ve(); }
   else if (document.activeElement?.tagName !== "INPUT") { const y = scrollY; ve(); scrollTo(0, y); }
 }
+// Tướng, đồ ra sau lúc đóng gói thì chưa có ảnh trong app: lấy ảnh trên mạng
+if (GOI) addEventListener("error", e => {
+  const o = e.target, s = o.tagName === "IMG" && o.getAttribute("src");
+  if (s && s.startsWith("anh/")) o.src = MANG + s;
+}, true);
 tai().catch(() => $("#trang").innerHTML = `<p class="trong">Không tải được dữ liệu. Kiểm tra mạng rồi mở lại app.</p>`);
 // Mở lại app thì xem có đội hình mới không
 document.addEventListener("visibilitychange", () => { if (!document.hidden) tai().catch(() => {}); });
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if (!GOI && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

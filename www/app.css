@@ -2,13 +2,18 @@
   color-scheme: dark;
   --nen: #151a24; --o: #222a38; --vien: #36415a;
   --chu: #f2f4f8; --mo: #aab3c2; --vang: #ffd479; --xanh: #1f7a4d; --cam: #d2571b;
+  /* App Android đưa lề vào biến --safe-area-inset-*, trình duyệt dùng env() */
+  --le-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --le-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --le-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --le-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; }
 body {
   background: var(--nen); color: var(--chu); -webkit-text-size-adjust: 100%;
   font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  padding: 0 env(safe-area-inset-right) calc(72px + env(safe-area-inset-bottom)) env(safe-area-inset-left);
+  padding: 0 var(--le-right) calc(72px + var(--le-bottom)) var(--le-left);
 }
 a { color: inherit; text-decoration: none; }
 button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
@@ -21,7 +26,7 @@ p { margin: 6px 0; }
 
 header {
   position: sticky; top: 0; z-index: 5; background: var(--nen);
-  padding: calc(10px + env(safe-area-inset-top)) 14px 10px; border-bottom: 1px solid var(--o);
+  padding: calc(10px + var(--le-top)) 14px 10px; border-bottom: 1px solid var(--o);
 }
 main { max-width: 640px; margin: 0 auto; padding: 10px 14px; }
 header > div { max-width: 612px; margin: 0 auto; }
@@ -38,7 +43,7 @@ input {
 
 nav {
   position: fixed; inset: auto 0 0; z-index: 5; display: flex; background: #1b2230;
-  border-top: 1px solid var(--vien); padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--vien); padding-bottom: var(--le-bottom);
 }
 nav a { flex: 1; height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 13px; color: var(--mo); }
 nav a[aria-current] { color: var(--vang); font-weight: 600; }
@@ -92,7 +97,7 @@ a.luc { background: var(--gia); }
 .chan a { color: var(--vang); text-decoration: underline; }
 
 #bao {
-  position: fixed; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px);
+  position: fixed; left: 50%; bottom: calc(76px + var(--le-bottom)); transform: translate(-50%, 20px);
   background: #fff; color: #151a24; font-weight: 600; font-size: 15px; padding: 10px 18px; border-radius: 12px;
   opacity: 0; pointer-events: none; transition: .2s; z-index: 9; width: max-content; max-width: 90vw; text-align: center;
 }
