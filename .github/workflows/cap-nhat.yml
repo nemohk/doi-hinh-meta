@@ -1,0 +1,40 @@
+name: Cap nhat so lieu va dang trang
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+jobs:
+  dang:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.trang.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install "pillow==13.*"
+      # Giữ lịch sử điểm và ảnh giữa các lần chạy
+      - uses: actions/cache@v6
+        with:
+          path: so_lieu/ra_web
+          key: ra-web-${{ github.run_id }}
+          restore-keys: ra-web-
+      # Lỗi ở bước này thì trang đang chạy giữ nguyên bản cũ
+      - run: python so_lieu/web.py
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: www
+      - id: trang
+        uses: actions/deploy-pages@v5
