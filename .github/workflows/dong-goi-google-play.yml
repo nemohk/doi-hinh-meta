@@ -45,7 +45,8 @@ jobs:
           if [ -z "$KHOA" ]; then echo "::warning::Chưa có khóa ký, file AAB chưa nộp được"; exit 0; fi
           export PATH="$JAVA_HOME_21_X64/bin:$PATH"
           echo "$KHOA" | base64 -d > "$RUNNER_TEMP/khoa.p12"
-          jarsigner -keystore "$RUNNER_TEMP/khoa.p12" -storetype PKCS12 -storepass:env KHOA_MAT_KHAU app-release.aab tai-len
+          TEN=$(keytool -list -keystore "$RUNNER_TEMP/khoa.p12" -storetype PKCS12 -storepass:env KHOA_MAT_KHAU | grep PrivateKeyEntry | head -1 | cut -d, -f1)
+          jarsigner -keystore "$RUNNER_TEMP/khoa.p12" -storetype PKCS12 -storepass:env KHOA_MAT_KHAU app-release.aab "$TEN"
           rm "$RUNNER_TEMP/khoa.p12"
           jarsigner -verify app-release.aab | grep -q "jar verified"
       - uses: actions/upload-artifact@v7
