@@ -87,6 +87,7 @@ def doc_tuong(dd, bang):
                         khoa=k in khoa, mo_khoa=mo, bo_do=[])
         ma[s] = u["code"]
         anh["champions", s] = f"{DDRAGON}/cdn/{v}/img/tft-champion/{t['image'].get('icon') or t['image']['full']}"
+        anh["ngang", s] = f"{DDRAGON}/cdn/{v}/img/tft-champion/{t['image']['full']}"
     return tuong, ten_viet, ma, anh
 
 
@@ -200,9 +201,37 @@ def doc_academy():
         tim(json.loads(json.loads(m)))
     return [dict(hang=c["tier"], chinh=ma_tuong((c.get("mainChampion") or {}).get("apiName") or ""),
                  kho={"EASY": 1, "MEDIUM": 2, "HARD": 3}.get(c.get("difficulty"), 0),
-                 link=f"{ACADEMY}/{c['compSlug']}",
+                 link=f"{ACADEMY}/{c['compSlug']}", dau=c.get("sticker") or 0, thu=c.get("displayIndex", 9999),
+                 loi=(c.get("mainAugment") or {}).get("apiName") or "",
+                 cam=[ma_tuong(u["apiName"]) for u in c["finalComp"] if u.get("items")],
                  o={ma_tuong(u["apiName"]): u.get("boardIndex") for u in c["finalComp"]})
-            for c in kq if c.get("isPublic") and c.get("finalComp") and c.get("tier") in list("SABCD")]
+            for c in kq if c.get("isPublic") and c.get("finalComp") and c.get("tier") in list("SABCDX")]
+
+
+def bang_hang(academy, doi, tuong, ten_loi):
+    """Bảng hạng S tới C và X (bài tình huống), kèm dấu tăng, giảm, mới của người chấm.
+
+    Mỗi bài trỏ tới bài gần giống nhất trong app (trùng từ 60% tướng); không có thì `doi` để trống."""
+    ra = []
+    for c in sorted(academy, key=lambda c: c["thu"]):
+        if c["thu"] >= 1000:  # biến thể, trang gốc xếp chồng phía sau
+            continue
+        chinh = next((u for u in (c["chinh"], *c["cam"], *c["o"]) if u in tuong), None)
+        if not chinh:
+            continue
+        tot, bai = 0, None
+        for x in doi:
+            co = set(x["cap"][x["chuan"]]["tuong"])
+            trung = len(co & c["o"].keys()) / len(co | c["o"].keys())
+            d = trung + .3 * (chinh in x["do"]) + .15 * (next(iter(x["do"]), None) == chinh)
+            if trung >= .6 and d > tot:
+                tot, bai = d, x
+        dau = {1: "moi", 2: "tang", 3: "giam", 9: "A", 10: "B", 11: "C"}.get(c["dau"], "")
+        ra.append(dict(hang=c["hang"], tuong=chinh, dau=dau, doi=bai["ten"] if bai else "",
+                       loi=ten_loi.get(c["loi"], "") if c["hang"] == "X" else ""))
+        if bai and c["hang"] != "X" and dau in ("moi", "tang", "giam"):
+            bai.setdefault("dau", dau)
+    return ra
 
 
 def doc_flex(bang):
@@ -258,8 +287,8 @@ def luu_anh(loai, ma, url):
         a = Image.new("RGBA", (64, 64), "#3a2d5c")
         ImageDraw.Draw(a).polygon([(32, 6), (56, 20), (56, 44), (32, 58), (8, 44), (8, 20)], outline="#ffd479", width=4)
     tam = dich.with_suffix(".tam")
-    co = 96 if loai == "champions" else 64
-    a.resize((co, co), Image.LANCZOS).save(tam, "WEBP", quality=90)
+    co = {"champions": (96, 96), "ngang": (256, 152)}.get(loai, (64, 64))
+    a.resize(co, Image.LANCZOS).save(tam, "WEBP", quality=90)
     os.replace(tam, dich)
 
 
@@ -286,6 +315,8 @@ def main():
         raise SystemExit("Trang nguồn đang đổi cách gom đội hình, giữ dữ liệu cũ.")
     bang = tai_json(BANG.format(tho["tft_set"]))
     flex = thu(doc_flex, bang)
+    ten_loi = {k: v["name"] for k, v in (thu(tai_json, f"{DDRAGON}/cdn/{dd[0]}/data/vi_VN/tft-augments.json") or {"data": {}})["data"].items()}
+    huong_dan = [c for c in academy if c["hang"] != "X"]
     cum = tho["results"]["data"]["cluster_details"]
     (ba_ngay, tong_ba), (mot_ngay, tong_nay) = so_lieu(ba), so_lieu(nay)
     ds_tk = lambda d: [dict(labDeckId=k, stats=v) for k, v in d.items()]
@@ -337,7 +368,7 @@ def main():
         can = [ten_do[i] for i in can]
         can += [f"lõi riêng của {tuong[ma_tuong(n['name'])]['ten']}" for n in c["name"]
                 if n["name"].endswith("HeroAugment") and ma_tuong(n["name"]) in tuong]
-        ac, fl = (giong_nhat(ds, chuan, {chinh, *ten_tuong}) for ds in (academy, flex))
+        ac, fl = (giong_nhat(ds, chuan, {chinh, *ten_tuong}) for ds in (huong_dan, flex))
         x = dict(ten=ten, diem=cham(so["avgPlacement"], so["top4Rate"], so["winRate"], so["count"]),
                  hang=round(so["avgPlacement"], 2), top4=round(so["top4Rate"] * 100, 1), top1=round(so["winRate"] * 100, 1),
                  tran=so["count"], roll=roll, cap_roll=cap_roll, kho=ac["kho"] if ac else 0, can=can, chuan=len(chuan),
@@ -391,8 +422,12 @@ def main():
     ls[hom_nay] = {x["ten"]: x["diem"] for x in doi}
     ls = {d: ls[d] for d in sorted(ls)[-14:]}
 
+    hang = thu(bang_hang, academy, doi, tuong, ten_loi)
+
     dung = {i for x in doi for b in x["do"].values() for i in b} | {i for t in tuong.values() for b in t["bo_do"] for i in b["do"]}
     dung |= {b["do"] for b in tao_tac}
+    trong_bang = {b["tuong"] for b in hang}  # ảnh ngang chỉ dùng ở bảng hạng
+    viec = {k: v for k, v in viec.items() if k[0] != "ngang" or k[1] in trong_bang}
     viec |= {("items", i): anh_do[i] for i in dung}
     with ThreadPoolExecutor(6) as ex:
         list(ex.map(lambda v: luu_anh(*v[0], v[1]), viec.items()))
@@ -404,7 +439,7 @@ def main():
               tran=tong_ba // 8, gio=72,
               nguon="MetaTFT, TFT Academy, TFT Flex", trang=[["MetaTFT", "https://www.metatft.com"], ["TFT Academy", "https://tftacademy.com"],
                                                               ["TFT Flex", "https://tftflex.com"]],
-              tuong=tuong, do={i: ten_do[i] for i in sorted(dung)}, tao_tac=tao_tac, doi=doi)
+              tuong=tuong, do={i: ten_do[i] for i in sorted(dung)}, tao_tac=tao_tac, bang_hang=hang, doi=doi)
     for f, v in ((f_ls, ls), (RA / "meta.json", kq)):
         tam = f.with_suffix(".tam")
         tam.write_text(json.dumps(v, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
@@ -415,7 +450,7 @@ def main():
             f.unlink()
     if "--khong-dua-len" not in sys.argv:
         dua_len_app(RA)
-    print(f"OK {len(doi)} doi hinh, {len(tuong)} tuong, ban {kq['ban']}, {len(tao_tac)} do tao tac, doi chieu {len(academy)} + {len(flex)}")
+    print(f"OK {len(doi)} doi hinh, {len(tuong)} tuong, ban {kq['ban']}, {len(tao_tac)} do tao tac, doi chieu {len(academy)} + {len(flex)}, bang hang {len(hang)}")
 
 
 if __name__ == "__main__":
