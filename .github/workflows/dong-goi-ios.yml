@@ -1,0 +1,79 @@
+name: Dong goi iOS (ban thu)
+# Chạy khi bấm tay. Mở thử app trên iPhone/iPad giả lập và chụp màn hình.
+# File IPA chưa ký: chưa cài được lên iPhone, chưa nộp App Store được.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: pip install "pillow==13.*"
+      # Kèm sẵn số liệu và ảnh mới nhất trong app
+      - run: python so_lieu/web.py
+      - run: cp -r www dong_goi/www
+      - working-directory: dong_goi
+        run: |
+          npm install --no-audit --no-fund
+          npx cap add ios
+          python bieu_tuong_ios.py
+          plutil -replace CFBundleDevelopmentRegion -string vi ios/App/App/Info.plist
+          # App chỉ dùng HTTPS có sẵn của iOS
+          plutil -replace ITSAppUsesNonExemptEncryption -bool NO ios/App/App/Info.plist
+      - name: Bản cho máy giả lập
+        working-directory: dong_goi/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath gia_lap \
+            CODE_SIGNING_ALLOWED=NO -quiet build
+      - name: Mở thử và chụp màn hình
+        working-directory: dong_goi/ios/App
+        run: |
+          mkdir -p anh
+          for loai in "iPhone 17" "iPad (A16)"; do
+            ma=$(xcrun simctl list devices available -j | python -c '
+          import json, sys
+          for ds in json.load(sys.stdin)["devices"].values():
+              for m in ds:
+                  if m["name"] == sys.argv[1]:
+                      print(m["udid"]); sys.exit()
+          sys.exit("Khong co may " + sys.argv[1])' "$loai")
+            xcrun simctl bootstatus "$ma" -b
+            xcrun simctl install "$ma" gia_lap/Build/Products/Debug-iphonesimulator/App.app
+            xcrun simctl launch "$ma" io.github.nemohk.doihinhmeta
+            sleep 30
+            xcrun simctl io "$ma" screenshot "anh/${loai%% *}.png"
+            # Lệnh này báo lỗi nếu app đã tự tắt
+            xcrun simctl terminate "$ma" io.github.nemohk.doihinhmeta
+            xcrun simctl shutdown "$ma"
+          done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: anh-ios
+          path: dong_goi/ios/App/anh
+          retention-days: 14
+      - name: Bản cho máy thật, chưa ký
+        working-directory: dong_goi/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -destination "generic/platform=iOS" -derivedDataPath may_that \
+            CODE_SIGNING_ALLOWED=NO -quiet build
+          mkdir Payload
+          cp -R may_that/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qry ho-tro-tft-chua-ky.ipa Payload
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ho-tro-tft-ios-chua-ky
+          path: dong_goi/ios/App/ho-tro-tft-chua-ky.ipa
+          if-no-files-found: error
+          retention-days: 14
