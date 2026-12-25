@@ -7,7 +7,8 @@ permissions:
   contents: read
 jobs:
   ios:
-    runs-on: xcode-27
+    # Capacitor 9 cần máy xcode-27, GitHub không cấp được (3 lần, 25/12/2026) nên bản iOS dùng Capacitor 8 với Xcode 26
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -23,6 +24,8 @@ jobs:
       - run: cp -r www dong_goi/www
       - working-directory: dong_goi
         run: |
+          npm pkg delete dependencies.@capacitor/android
+          npm pkg set dependencies.@capacitor/ios=8.7.2 dependencies.@capacitor/core=8.7.2 dependencies.@capacitor/cli=8.7.2
           npm install --no-audit --no-fund
           npx cap add ios
           python bieu_tuong_ios.py
