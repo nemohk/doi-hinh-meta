@@ -107,7 +107,9 @@ def bo_do_tuong(cum, tuong, ten_do, ghep_duoc):
     for u, t in tuong.items():
         bo = [dict(do=list(k[1]), hang=round(tong / n, 2), tran=n) for k, (n, tong) in gom.items() if k[0] == u]
         nguong = max((b["tran"] for b in bo), default=0) * .1
-        t["bo_do"] = sorted((b for b in bo if b["tran"] >= nguong), key=lambda b: b["hang"])[:3]
+        t["bo_do"] = sorted((b for b in bo if b["tran"] >= nguong), key=lambda b: b["hang"])[:4]
+        nhieu = max((b["tran"] for b in t["bo_do"]), default=0)
+        t["bo_do"] = sorted(t["bo_do"], key=lambda b: b["tran"] != nhieu)  # bộ đầu là bộ core
         # Bộ hay dùng nhất chỉ gồm đồ ghép được, để thay các bộ cần ấn hoặc đồ hiếm
         t["thuong"] = max((b for b in bo if all(ghep_duoc(i) for i in b["do"])), key=lambda b: b["tran"], default={}).get("do")
 
@@ -117,16 +119,36 @@ def hang_tb(p):
     return sum((i + 1) * x for i, x in enumerate(p)) / sum(p)
 
 
-def doc_tao_tac(ma_nguon, ten_do):
+def chon_bo(builds, ten_do, ghep_duoc):
+    """Một bộ core và ba bộ thay thế, chỉ gồm đồ ghép được."""
+    bo = []
+    for b in builds:
+        do, n = b["buildNames"].split("|"), sum(b["places"])
+        if len(do) == 3 and n >= 30 and all(i in ten_do and ghep_duoc(i) for i in do):
+            bo.append(dict(do=do, hang=hang_tb(b["places"]), tran=n))
+    if not bo:
+        return []
+    bo.sort(key=lambda b: -b["tran"])
+    nhieu, tong = bo[0]["tran"], sum(b["tran"] for b in bo)
+    thuong = sum(b["hang"] * b["tran"] for b in bo) / tong
+    diem = lambda b: (b["hang"] * b["tran"] + thuong * 200) / (b["tran"] + 200)  # ít trận thì kéo về mức thường
+    core = min((b for b in bo if b["tran"] >= .5 * nhieu), key=diem)
+    con = [b for b in bo if b is not core][:12]
+    pho_bien = [b for b in con if b["tran"] >= .05 * nhieu]
+    khac = sorted(pho_bien if len(pho_bien) >= 3 else con[:3], key=diem)[:3]
+    return [b | dict(hang=round(b["hang"], 2)) for b in (core, *khac)]
+
+
+def doc_tao_tac(ma_nguon, ten_do, ghep_duoc):
     """Mỗi tướng khi đủ ba món: hạng trung bình lúc cầm từng món tạo tác, so với mức thường của chính tướng đó.
 
-    Trả về (theo tướng, bảng xếp hạng món)."""
+    Trả về (món theo tướng, bảng xếp hạng món, các bộ ba món theo tướng)."""
     def mot(s):
         try:
-            return s, tai_json(f"{API_MON}/unit_detail_items{LOC.format(3)}&unit={ma_nguon[s]}&num_items=3")["items"]
+            return s, tai_json(f"{API_MON}/unit_detail_items{LOC.format(3)}&unit={ma_nguon[s]}&num_items=3")
         except Exception as e:
             print(f"Bỏ qua đồ tạo tác của {s}: {e!r}")
-            return s, []
+            return s, {"items": [], "builds": []}
     with ThreadPoolExecutor(6) as ex:
         f_chung = ex.submit(tai_json, f"{API_MON}/items_matches{LOC.format(3)}")
         rieng = list(ex.map(mot, ma_nguon))
@@ -136,7 +158,7 @@ def doc_tao_tac(ma_nguon, ten_do):
     theo_tuong, theo_mon = defaultdict(list), defaultdict(list)
     for s, ds in rieng:
         gom = defaultdict(lambda: [0] * 8)
-        for i in ds:  # đuôi -1, -2 là số món giống nhau trên người
+        for i in ds["items"]:  # đuôi -1, -2 là số món giống nhau trên người
             gom[re.sub(r"-\d$", "", i["itemName"])] = [a + b for a, b in zip(gom[re.sub(r"-\d$", "", i["itemName"])], i["places"])]
         tong = [sum(c) for c in zip(*gom.values())]
         if not sum(tong):
@@ -160,7 +182,8 @@ def doc_tao_tac(ma_nguon, ten_do):
         # Bỏ tướng hiếm khi cầm món này: dưới 1% số lượt dùng
         hop = lay([x for x in theo_mon[i] if x[1] >= .01 * sum(p)], 8)
         bang.append(dict(do=i, hang=round(hang_tb(p), 2), top4=round(sum(p[:4]) / sum(p) * 100, 1), tran=sum(p), hop=hop))
-    return {s: lay(ds, 5) for s, ds in theo_tuong.items()}, sorted(bang, key=lambda b: b["hang"])
+    return {s: lay(ds, 5) for s, ds in theo_tuong.items()}, sorted(bang, key=lambda b: b["hang"]), {
+        s: chon_bo(ds["builds"], ten_do, ghep_duoc) for s, ds in rieng}
 
 
 # ---------- hai trang đối chiếu: hỏng thì bỏ qua ----------
@@ -281,9 +304,10 @@ def main():
     bo_do_tuong(cum, tuong, ten_do, ghep_duoc)
 
     ma_nguon = {ma_tuong(u["apiName"]): u["apiName"] for u in bang["units"] if u.get("shopUnit") and ma_tuong(u["apiName"]) in tuong}
-    tt_tuong, tao_tac = thu(doc_tao_tac, ma_nguon, ten_do) or ({}, [])
+    tt_tuong, tao_tac, bo_tuong = thu(doc_tao_tac, ma_nguon, ten_do, ghep_duoc) or ({}, [], {})
     for u, t in tuong.items():
         t["tao_tac"] = tt_tuong.get(u, [])
+        t["bo_do"] = bo_tuong.get(u) or t["bo_do"]
 
     ra = {}
     for k, c in cum.items():
