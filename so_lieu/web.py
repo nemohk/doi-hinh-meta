@@ -28,6 +28,7 @@ RA = Path(__file__).resolve().parent / "ra_web"
 ANH = RA / "anh"
 GIO_VN = timezone(timedelta(hours=7))  # máy chủ chạy theo giờ UTC
 API = "https://api-hc.metatft.com/tft-comps-api"
+API_MON = "https://api-hc.metatft.com/tft-stat-api"
 LOC = ("?queue=1100&patch=current&days={}&rank=CHALLENGER,DIAMOND,EMERALD,GRANDMASTER,MASTER,PLATINUM"
        "&permit_filter_adjustment=true")
 BANG = "https://data.metatft.com/lookups/{}_latest_en_us.json"
@@ -109,6 +110,57 @@ def bo_do_tuong(cum, tuong, ten_do, ghep_duoc):
         t["bo_do"] = sorted((b for b in bo if b["tran"] >= nguong), key=lambda b: b["hang"])[:3]
         # Bộ hay dùng nhất chỉ gồm đồ ghép được, để thay các bộ cần ấn hoặc đồ hiếm
         t["thuong"] = max((b for b in bo if all(ghep_duoc(i) for i in b["do"])), key=lambda b: b["tran"], default={}).get("do")
+
+
+# ---------- đồ tạo tác ----------
+def hang_tb(p):
+    return sum((i + 1) * x for i, x in enumerate(p)) / sum(p)
+
+
+def doc_tao_tac(ma_nguon, ten_do):
+    """Mỗi tướng khi đủ ba món: hạng trung bình lúc cầm từng món tạo tác, so với mức thường của chính tướng đó.
+
+    Trả về (theo tướng, bảng xếp hạng món)."""
+    def mot(s):
+        try:
+            return s, tai_json(f"{API_MON}/unit_detail_items{LOC.format(3)}&unit={ma_nguon[s]}&num_items=3")["items"]
+        except Exception as e:
+            print(f"Bỏ qua đồ tạo tác của {s}: {e!r}")
+            return s, []
+    with ThreadPoolExecutor(6) as ex:
+        f_chung = ex.submit(tai_json, f"{API_MON}/items_matches{LOC.format(3)}")
+        rieng = list(ex.map(mot, ma_nguon))
+        chung = f_chung.result()["results"]
+    la_tt = lambda i: "_Artifact_" in i and i in ten_do
+    mon = {r["itemName"]: r["places"] for r in chung if la_tt(r["itemName"]) and sum(r["places"])}
+    theo_tuong, theo_mon = defaultdict(list), defaultdict(list)
+    for s, ds in rieng:
+        gom = defaultdict(lambda: [0] * 8)
+        for i in ds:  # đuôi -1, -2 là số món giống nhau trên người
+            gom[re.sub(r"-\d$", "", i["itemName"])] = [a + b for a, b in zip(gom[re.sub(r"-\d$", "", i["itemName"])], i["places"])]
+        tong = [sum(c) for c in zip(*gom.values())]
+        if not sum(tong):
+            continue
+        thuong = hang_tb(tong)
+        for i, p in gom.items():
+            n = sum(p)
+            if i not in mon or n < 100:
+                continue
+            hon = thuong - hang_tb(p)
+            v = dict(hang=round(hang_tb(p), 2), hon=round(hon, 2), tran=n)
+            nang = hon * n / (n + 300)  # ít trận thì kéo về 0
+            theo_tuong[s].append((nang, dict(do=i, **v)))
+            theo_mon[i].append((nang, n, dict(tuong=s, **v)))
+    def lay(ds, sl):  # món tốt hơn mức thường; không đủ ba thì lấy thêm món đỡ thiệt nhất
+        ds = [x[-1] for x in sorted(ds, key=lambda x: -x[0])]
+        return ds[:max(3, min(sl, sum(v["hon"] > 0 for v in ds)))]
+
+    bang = []
+    for i, p in mon.items():
+        # Bỏ tướng hiếm khi cầm món này: dưới 1% số lượt dùng
+        hop = lay([x for x in theo_mon[i] if x[1] >= .01 * sum(p)], 8)
+        bang.append(dict(do=i, hang=round(hang_tb(p), 2), top4=round(sum(p[:4]) / sum(p) * 100, 1), tran=sum(p), hop=hop))
+    return {s: lay(ds, 5) for s, ds in theo_tuong.items()}, sorted(bang, key=lambda b: b["hang"])
 
 
 # ---------- hai trang đối chiếu: hỏng thì bỏ qua ----------
@@ -228,6 +280,11 @@ def main():
     ghep_duoc = lambda i: not re.search("Emblem|Component|Artifact|Radiant", i)
     bo_do_tuong(cum, tuong, ten_do, ghep_duoc)
 
+    ma_nguon = {ma_tuong(u["apiName"]): u["apiName"] for u in bang["units"] if u.get("shopUnit") and ma_tuong(u["apiName"]) in tuong}
+    tt_tuong, tao_tac = thu(doc_tao_tac, ma_nguon, ten_do) or ({}, [])
+    for u, t in tuong.items():
+        t["tao_tac"] = tt_tuong.get(u, [])
+
     ra = {}
     for k, c in cum.items():
         if k not in ba_ngay or ba_ngay[k]["count"] < 1000:
@@ -314,6 +371,7 @@ def main():
     ls = {d: ls[d] for d in sorted(ls)[-14:]}
 
     dung = {i for x in doi for b in x["do"].values() for i in b} | {i for t in tuong.values() for b in t["bo_do"] for i in b["do"]}
+    dung |= {b["do"] for b in tao_tac}
     viec |= {("items", i): anh_do[i] for i in dung}
     with ThreadPoolExecutor(6) as ex:
         list(ex.map(lambda v: luu_anh(*v[0], v[1]), viec.items()))
@@ -325,7 +383,7 @@ def main():
               tran=tong_ba // 8, gio=72,
               nguon="MetaTFT, TFT Academy, TFT Flex", trang=[["MetaTFT", "https://www.metatft.com"], ["TFT Academy", "https://tftacademy.com"],
                                                               ["TFT Flex", "https://tftflex.com"]],
-              tuong=tuong, do={i: ten_do[i] for i in sorted(dung)}, doi=doi)
+              tuong=tuong, do={i: ten_do[i] for i in sorted(dung)}, tao_tac=tao_tac, doi=doi)
     for f, v in ((f_ls, ls), (RA / "meta.json", kq)):
         tam = f.with_suffix(".tam")
         tam.write_text(json.dumps(v, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
@@ -336,7 +394,7 @@ def main():
             f.unlink()
     if "--khong-dua-len" not in sys.argv:
         dua_len_app(RA)
-    print(f"OK {len(doi)} doi hinh, {len(tuong)} tuong, ban {kq['ban']}, doi chieu {len(academy)} + {len(flex)}")
+    print(f"OK {len(doi)} doi hinh, {len(tuong)} tuong, ban {kq['ban']}, {len(tao_tac)} do tao tac, doi chieu {len(academy)} + {len(flex)}")
 
 
 if __name__ == "__main__":
