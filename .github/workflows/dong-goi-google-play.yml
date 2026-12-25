@@ -1,0 +1,56 @@
+name: Dong goi Google Play (AAB)
+# Chạy khi bấm tay. Ra file AAB để nộp Google Play. Chưa có khóa ký trong Secrets thì file ra chưa ký, chỉ để thử đóng gói.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  aab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: pip install "pillow==13.*"
+      # Kèm sẵn số liệu và ảnh mới nhất trong app
+      - run: python so_lieu/web.py
+      - run: cp -r www dong_goi/www
+      - working-directory: dong_goi
+        run: |
+          npm install --no-audit --no-fund
+          npx cap add android
+          python bieu_tuong.py
+      - name: Đóng gói bản phát hành
+        working-directory: dong_goi/android
+        env:
+          SO_BAN: ${{ github.run_number }}
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          # Google Play đòi mỗi lần nộp một số bản lớn hơn
+          sed -i "s/versionCode 1$/versionCode $SO_BAN/; s/versionName \"1.0\"/versionName \"1.0.$SO_BAN\"/" app/build.gradle
+          grep -q "versionCode $SO_BAN$" app/build.gradle
+          grep -q "versionName \"1.0.$SO_BAN\"" app/build.gradle
+          ./gradlew bundleRelease --no-daemon
+      - name: Ký
+        working-directory: dong_goi/android/app/build/outputs/bundle/release
+        env:
+          KHOA: ${{ secrets.KHOA_KY_BASE64 }}
+          KHOA_MAT_KHAU: ${{ secrets.KHOA_KY_MAT_KHAU }}
+        run: |
+          if [ -z "$KHOA" ]; then echo "::warning::Chưa có khóa ký, file AAB chưa nộp được"; exit 0; fi
+          export PATH="$JAVA_HOME_21_X64/bin:$PATH"
+          echo "$KHOA" | base64 -d > "$RUNNER_TEMP/khoa.p12"
+          jarsigner -keystore "$RUNNER_TEMP/khoa.p12" -storetype PKCS12 -storepass:env KHOA_MAT_KHAU app-release.aab tai-len
+          rm "$RUNNER_TEMP/khoa.p12"
+          jarsigner -verify app-release.aab | grep -q "jar verified"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ho-tro-tft-aab
+          path: dong_goi/android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 14
