@@ -119,4 +119,5 @@ a.luc { background: var(--gia); }
 }
 #bao.hien { opacity: 1; transform: translate(-50%, 0); }
 @media (prefers-reduced-motion: reduce) { #bao { transition: none; } }
-.link { display: block; padding: 12px 0; text-align: center; color: #8fc1ff; }
+/* Mở từ màn hình chính: trang luôn cao đủ màn hình để thanh menu nằm sát đáy */
+@media (display-mode: standalone) { body { min-height: 100vh; } }

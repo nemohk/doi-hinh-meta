@@ -44,7 +44,7 @@ const DS = {
         <div><span class="sao" aria-label="${x.sao} sao">${"★".repeat(x.sao)}</span><div class="anh-nho">${Object.keys(x.do).slice(0, 5).map(u => hinhTuong(u, 34)).join("")}</div></div>
         <div class="phai">${doi ? `<div>${doi}</div>` : ""}${x.roll ? "Roll" : "Lên"} cấp ${x.cap_roll}</div>
         ${x.ly_do.length ? `<div class="nhan-noi">Đang nổi: ${esc(x.ly_do.join("; "))}</div>` : ""}</a>`;
-    }).join("") + (ds.length ? `<p class="mo">* Chỉ nên chơi khi có đúng lõi hoặc ấn. Nguồn: ${esc(D.nguon || "")}.</p>${CHAN}`
+    }).join("") + (ds.length ? `<p class="mo">* Chỉ nên chơi khi có đúng lõi hoặc ấn.</p>${CHAN}`
       : `<p class="trong">${chiNoi && !q ? "Hôm nay chưa có bài nào nổi." : "Không tìm thấy đội hình."}</p>`);
   },
   tuong() {
@@ -107,10 +107,9 @@ function veDoi(x) {
     <div class="he">${c.he.map(h => `<span>${esc(h)}</span>`).join("")}</div>
     <p>${esc(c.ghi)}</p>
     ${c.ma ? `<button class="ma">Chép mã đội hình cấp ${cap}</button>` : ""}
-    ${x.link ? `<a class="link" href="${esc(x.link)}" target="_blank" rel="noopener">Xem hướng dẫn trên ${x.link.includes("tftflex") ? "TFT Flex" : "TFT Academy"}</a>` : ""}
-    <h2>Lên đồ</h2>${Object.entries(x.do).map(([u, ds]) => hangNguoi(u, ds, D.tuong[u].tao_tac?.filter(v => v.hon > 0).slice(0, 3))).join("")}
+        <h2>Lên đồ</h2>${Object.entries(x.do).map(([u, ds]) => hangNguoi(u, ds, D.tuong[u].tao_tac?.filter(v => v.hon > 0).slice(0, 3))).join("")}
     <h2>Lưu ý khi chơi</h2><div class="khung luu">${x.luu_y.map(([a, b]) => `<h3>${esc(a)}</h3><p>${esc(b)}</p>`).join("")}</div>
-    <p class="mo">Hàng trên cùng là hàng đầu, sát đối thủ. ${cap === x.chuan ? `Đây là đội hình chuẩn theo số liệu ${D.gio || 24} giờ; ${x.theo_mau ? "cách xếp ô theo TFT Academy" : "vị trí ô là gợi ý"}.` : `Cấp này là gợi ý; đội hình chuẩn ở cấp ${x.chuan}.`} Nguồn: ${esc(D.nguon || "")}.</p>`;
+    <p class="mo">Hàng trên cùng là hàng đầu, sát đối thủ. ${cap === x.chuan ? `Đây là đội hình chuẩn theo số liệu ${D.gio || 24} giờ; vị trí ô là gợi ý.` : `Cấp này là gợi ý; đội hình chuẩn ở cấp ${x.chuan}.`}</p>`;
   document.querySelectorAll("[data-cap]").forEach(b => b.onclick = () => { capXem[x.ten] = +b.dataset.cap; veDoi(x); $(`[data-cap="${b.dataset.cap}"]`).focus({ preventScroll: true }); });
   if (c.ma) $(".ma").onclick = () => chep(c.ma);
 }
@@ -146,6 +145,9 @@ function veDo(ten, muc = "do") {
     ${doi.length ? `<h2>Cũng dùng trong đội hình</h2>${doi.map(n => hangNguoi(n.u, n.x.do[n.u])).join("")}` : ""}
     <h2>Đội hình dùng món này</h2>${dsBai([...new Set(v.doi.map(n => n.x))].slice(0, 12))}`;
 }
+
+// iPhone: đóng bàn phím xong thanh menu có thể bị kẹt lệch, cuộn nhẹ để Safari tính lại
+addEventListener("focusout", e => { if (e.target.matches("input")) setTimeout(() => { const y = scrollY; scrollTo(0, y + 1); scrollTo(0, y); }, 250); });
 
 const CHAN = `<p class="mo chan">Ứng dụng không do Riot Games phát hành hay xác nhận. <a href="#/gioi-thieu">Giới thiệu và quyền riêng tư</a></p>`;
 function veGioiThieu() {
