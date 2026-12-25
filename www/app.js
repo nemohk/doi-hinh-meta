@@ -6,15 +6,18 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const so = (x, le = 1) => x.toFixed(le).replace(".", ",");
 const nghin = x => String(x).replace(/\B(?=(\d{3})+$)/g, ".");
-const gon = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
+const gon = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/['’.]/g, "");
 const anh = (loai, ma) => `anh/${loai}_${encodeURIComponent(ma)}.webp`;
 
-let D, capXem = {}, chiNoi = false, tim = { doi: "", tuong: "", do: "" }, cuon = {}, truoc = "";
+let D, capXem = {}, chiNoi = false, tim = { doi: "", tuong: "", do: "", "tao-tac": "" }, cuon = {}, truoc = "";
 
 const hinhTuong = (u, co) => `<img class="t g${D.tuong[u].gia}" src="${anh("champions", u)}" width="${co}" height="${co}" alt="${esc(D.tuong[u].ten)}" loading="lazy">`;
 const hangDo = ds => `<div class="do">${ds.map(m =>
   `<a href="#/do/${encodeURIComponent(D.do[m])}"><img src="${anh("items", m)}" alt="" loading="lazy">${esc(D.do[m])}</a>`).join("")}</div>`;
-const hangNguoi = (u, ds) => `<div class="khung"><div class="hang"><a class="nguoi" href="#/tuong/${u}">${hinhTuong(u, 48)}${esc(D.tuong[u].ten)}</a>${hangDo(ds)}</div></div>`;
+const hangNguoi = (u, ds, tt = []) => `<div class="khung"><div class="hang"><a class="nguoi" href="#/tuong/${u}">${hinhTuong(u, 48)}${esc(D.tuong[u].ten)}</a>${hangDo(ds)}</div>${tt.length
+  ? `<p class="mo">Tạo tác hợp: ${tt.map(v => `<a href="${linkTT(v.do)}">${esc(D.do[v.do])}</a>`).join(", ")}</p>` : ""}</div>`;
+const hon = v => v.hon > 0 ? `<span class="hon">tốt hơn ${so(v.hon, 2)}</span>` : `<span>${v.hon ? "kém " + so(-v.hon, 2) : "ngang mức thường"}</span>`;
+const linkTT = m => "#/tao-tac/" + encodeURIComponent(D.do[m]);
 const linkDoi = x => "#/doi/" + encodeURIComponent(x.ten);
 
 function dauMuc(ten, muc, goiY, them = "") {
@@ -60,6 +63,16 @@ const DS = {
   },
 };
 
+DS["tao-tac"] = () => {
+  const q = gon(tim["tao-tac"].trim()), tat = D.tao_tac || [];
+  const ds = tat.map((b, i) => [b, i + 1]).filter(([b]) => gon(D.do[b.do] + " " + b.hop.map(h => D.tuong[h.tuong].ten).join(" ")).includes(q));
+  $("#trang").innerHTML = ds.length ? `<p class="mo">Xếp theo hạng trung bình khi có món này. Ba tướng bên dưới là ba tướng hợp nhất.</p>${ds.map(([b, i]) =>
+    `<a class="khung tt" href="${linkTT(b.do)}"><span class="thu">${i}</span><img class="vuong" src="${anh("items", b.do)}" width="52" height="52" alt="" loading="lazy">
+      <div><b>${esc(D.do[b.do])}</b><div class="hop">${b.hop.slice(0, 3).map(h => `<span>${hinhTuong(h.tuong, 34)}${esc(D.tuong[h.tuong].ten)}</span>`).join("")}</div></div>
+      <div class="phai">Hạng TB<br><b>${so(b.hang, 2)}</b></div></a>`).join("")}`
+    : `<p class="trong">${tat.length ? "Không tìm thấy đồ tạo tác." : "Chưa có số liệu đồ tạo tác."}</p>`;
+};
+
 // Cùng một món có hai mã từ hai nguồn, nên gộp theo tên
 let DO;
 function gopDo() {
@@ -95,7 +108,7 @@ function veDoi(x) {
     <p>${esc(c.ghi)}</p>
     ${c.ma ? `<button class="ma">Chép mã đội hình cấp ${cap}</button>` : ""}
     ${x.link ? `<a class="link" href="${esc(x.link)}" target="_blank" rel="noopener">Xem hướng dẫn trên ${x.link.includes("tftflex") ? "TFT Flex" : "TFT Academy"}</a>` : ""}
-    <h2>Lên đồ</h2>${Object.entries(x.do).map(([u, ds]) => hangNguoi(u, ds)).join("")}
+    <h2>Lên đồ</h2>${Object.entries(x.do).map(([u, ds]) => hangNguoi(u, ds, D.tuong[u].tao_tac?.filter(v => v.hon > 0).slice(0, 3))).join("")}
     <h2>Lưu ý khi chơi</h2><div class="khung luu">${x.luu_y.map(([a, b]) => `<h3>${esc(a)}</h3><p>${esc(b)}</p>`).join("")}</div>
     <p class="mo">Hàng trên cùng là hàng đầu, sát đối thủ. ${cap === x.chuan ? `Đây là đội hình chuẩn theo số liệu ${D.gio || 24} giờ; ${x.theo_mau ? "cách xếp ô theo TFT Academy" : "vị trí ô là gợi ý"}.` : `Cấp này là gợi ý; đội hình chuẩn ở cấp ${x.chuan}.`} Nguồn: ${esc(D.nguon || "")}.</p>`;
   document.querySelectorAll("[data-cap]").forEach(b => b.onclick = () => { capXem[x.ten] = +b.dataset.cap; veDoi(x); $(`[data-cap="${b.dataset.cap}"]`).focus({ preventScroll: true }); });
@@ -111,16 +124,25 @@ function veTuong(u) {
     ${t.bo_do.map(b => `<div class="khung">${hangDo(b.do)}<div class="so"><span>Hạng TB <b>${so(b.hang, 2)}</b></span>${b.top4 ? `<span>Top 4 <b>${so(b.top4)}%</b></span>` : ""}<span><b>${nghin(b.tran)}</b> trận</span></div></div>`).join("")
       || `<p class="mo">Trang thống kê chưa có đủ số liệu cho tướng này.</p>${D.doi.filter(x => u in x.do).map(x => `<p>Trong bài ${esc(x.ten)}:</p><div class="khung">${hangDo(x.do[u])}</div>`).join("")}`}
     <p class="mo">Hạng trung bình càng thấp càng tốt. Bộ đồ đi cùng tướng nhiều sao thường có hạng đẹp hơn, nên hãy xem cả số trận.</p>
+    ${t.tao_tac?.length ? `<h2>Đồ tạo tác hợp nhất</h2>${t.tao_tac.map(v => `<a class="khung tt" href="${linkTT(v.do)}"><img class="vuong" src="${anh("items", v.do)}" width="44" height="44" alt="" loading="lazy">
+      <div><b>${esc(D.do[v.do])}</b><div class="so"><span>Hạng TB <b>${so(v.hang, 2)}</b></span>${hon(v)}<span><b>${nghin(v.tran)}</b> trận</span></div></div></a>`).join("")}
+    <p class="mo">"Tốt hơn", "kém" là so với hạng trung bình của ${esc(t.ten)} khi đủ ba món.</p>` : ""}
     <h2>Đội hình có ${esc(t.ten)}</h2>${dsBai(bai)}`;
 }
 const dsBai = ds => ds.map(x => `<a class="doi s${x.sao}" href="${linkDoi(x)}"><b>${esc(x.ten)}</b><span class="diem">${so(x.diem)}</span></a>`).join("") || `<p class="mo">Chưa có trong đội hình nào.</p>`;
 
-function veDo(ten) {
+function veDo(ten, muc = "do") {
   const v = DO.get(ten), doi = [...new Map(v.doi.map(n => [n.u, n])).values()].filter(n => !v.nguoi.some(m => m.u === n.u));
-  dauCon(esc(ten), "Tướng nên cầm và đội hình dùng món này", "do");
-  $("#trang").innerHTML = `<div class="hang"><img class="vuong" src="${anh("items", v.ma)}" width="64" height="64" alt=""><p class="mo">Bộ đồ có món này trong nhóm tốt nhất của từng tướng, xếp theo hạng trung bình.</p></div>
-    <h2>Tướng cầm hợp nhất</h2>${v.nguoi.sort((a, b) => a.b.hang - b.b.hang).slice(0, 15).map(n => `<div class="khung"><div class="hang"><a class="nguoi" href="#/tuong/${n.u}">${hinhTuong(n.u, 48)}${esc(D.tuong[n.u].ten)}</a>${hangDo(n.b.do)}</div>
-      <div class="so"><span>Hạng TB <b>${so(n.b.hang, 2)}</b></span><span><b>${nghin(n.b.tran)}</b> trận</span></div></div>`).join("") || `<p class="mo">Chưa đủ số liệu theo tướng.</p>`}
+  dauCon(esc(ten), "Tướng nên cầm và đội hình dùng món này", muc);
+  const tt = (D.tao_tac || []).find(b => D.do[b.do] === ten);
+  $("#trang").innerHTML = `<div class="hang"><img class="vuong" src="${anh("items", v.ma)}" width="64" height="64" alt="">${tt
+      ? `<div class="so"><span>Hạng TB<br><b>${so(tt.hang, 2)}</b></span><span>Top 4<br><b>${so(tt.top4)}%</b></span><span>Lượt dùng<br><b>${nghin(tt.tran)}</b></span></div>`
+      : `<p class="mo">Bộ đồ có món này trong nhóm tốt nhất của từng tướng, xếp theo hạng trung bình.</p>`}</div>
+    ${tt ? `<h2>Tướng cầm hợp nhất</h2>${tt.hop.map(h => `<a class="khung tt" href="#/tuong/${h.tuong}">${hinhTuong(h.tuong, 48)}<div><b>${esc(D.tuong[h.tuong].ten)}</b>
+      <div class="so"><span>Hạng TB <b>${so(h.hang, 2)}</b></span>${hon(h)}<span><b>${nghin(h.tran)}</b> trận</span></div></div></a>`).join("") || `<p class="mo">Chưa có tướng nào cầm món này tốt hơn mức thường.</p>`}
+      <p class="mo">"Tốt hơn", "kém" là so với hạng trung bình của chính tướng đó khi đủ ba món. Ít trận thì bị trừ bớt khi xếp.</p>` : ""}
+    ${tt && !v.nguoi.length ? "" : `<h2>${tt ? "Bộ đồ có món này" : "Tướng cầm hợp nhất"}</h2>`}${v.nguoi.sort((a, b) => a.b.hang - b.b.hang).slice(0, 15).map(n => `<div class="khung"><div class="hang"><a class="nguoi" href="#/tuong/${n.u}">${hinhTuong(n.u, 48)}${esc(D.tuong[n.u].ten)}</a>${hangDo(n.b.do)}</div>
+      <div class="so"><span>Hạng TB <b>${so(n.b.hang, 2)}</b></span><span><b>${nghin(n.b.tran)}</b> trận</span></div></div>`).join("") || (tt ? "" : `<p class="mo">Chưa đủ số liệu theo tướng.</p>`)}
     ${doi.length ? `<h2>Cũng dùng trong đội hình</h2>${doi.map(n => hangNguoi(n.u, n.x.do[n.u])).join("")}` : ""}
     <h2>Đội hình dùng món này</h2>${dsBai([...new Set(v.doi.map(n => n.x))].slice(0, 12))}`;
 }
@@ -147,13 +169,13 @@ function ve() {
   const x = m === "doi" && D.doi.find(x => x.ten === id);
   if (x) veDoi(x);
   else if (m === "tuong" && Object.hasOwn(D.tuong, id)) veTuong(id);
-  else if (m === "do" && DO.has(id)) veDo(id);
+  else if ((m === "do" || m === "tao-tac") && DO.has(id)) veDo(id, m);
   else {
     if (m === "doi") {
       const n = D.doi.filter(x => x.ly_do.length).length;
       dauMuc("Đội hình", "doi", "Tìm đội hình hoặc tướng", `<div class="chon"><button aria-pressed="${!chiNoi}">Tất cả (${D.doi.length})</button><button class="noi" aria-pressed="${chiNoi}">Đang nổi (${n})</button></div>`);
       document.querySelectorAll(".chon button").forEach((b, i) => b.onclick = () => { chiNoi = !!i; ve(); scrollTo(0, 0); });
-    } else dauMuc(m === "tuong" ? "Tướng" : "Đồ", m, m === "tuong" ? "Tìm tướng hoặc tộc hệ" : "Tìm đồ");
+    } else dauMuc(...{ tuong: ["Tướng", m, "Tìm tướng hoặc tộc hệ"], do: ["Đồ", m, "Tìm đồ"], "tao-tac": ["Top đồ tạo tác", m, "Tìm đồ tạo tác hoặc tướng"] }[m]);
     DS[m]();
   }
 }
@@ -162,7 +184,7 @@ addEventListener("hashchange", () => {
   if (!D) return;
   cuon[dang] = viTriCuon; truoc = dang; dang = location.hash;
   ve();
-  scrollTo(0, /^#\/\w+$/.test(dang) ? cuon[dang] || 0 : 0);
+  scrollTo(0, /^#\/[\w-]+$/.test(dang) ? cuon[dang] || 0 : 0);
 });
 let viTriCuon = 0;
 addEventListener("scroll", () => { if (location.hash === dang) viTriCuon = scrollY; }, { passive: true });

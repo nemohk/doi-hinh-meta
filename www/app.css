@@ -88,6 +88,20 @@ a.luc { background: var(--gia); }
 .so { display: flex; gap: 16px; font-size: 14px; margin-top: 10px; color: var(--mo); }
 .so b { color: var(--chu); }
 
+/* đồ tạo tác */
+.tt { display: flex; align-items: center; gap: 10px; }
+.tt > div:not(.phai) { flex: 1; min-width: 0; }
+.tt img { flex: none; }
+.tt .so { margin-top: 4px; gap: 2px 12px; flex-wrap: wrap; }
+.tt .phai { align-self: center; }
+.tt .phai b { font-size: 18px; color: var(--vang); }
+.thu { min-width: 20px; text-align: center; font-weight: 700; color: var(--mo); }
+.hop { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; font-size: 12px; line-height: 1.2; color: var(--mo); }
+.hop span { min-width: 0; overflow-wrap: anywhere; }
+.hop img { margin-bottom: 3px; }
+.hon { color: #63d08f; }
+.khung p a { text-decoration: underline; text-underline-offset: 3px; }
+
 /* lưới tướng, đồ */
 .luoi { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 14px 8px; }
 .luoi a { text-align: center; font-size: 13px; line-height: 1.2; min-width: 0; overflow-wrap: anywhere; }
