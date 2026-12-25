@@ -39,12 +39,16 @@ jobs:
       - name: Ký
         working-directory: dong_goi/android/app/build/outputs/bundle/release
         env:
-          KHOA: ${{ secrets.KHOA_KY_BASE64 }}
-          KHOA_MAT_KHAU: ${{ secrets.KHOA_KY_MAT_KHAU }}
+          KHOA: ${{ secrets.KHOA_KY }}
         run: |
           if [ -z "$KHOA" ]; then echo "::warning::Chưa có khóa ký, file AAB chưa nộp được"; exit 0; fi
           export PATH="$JAVA_HOME_21_X64/bin:$PATH"
-          echo "$KHOA" | base64 -d > "$RUNNER_TEMP/khoa.p12"
+          # KHOA_KY = mật khẩu 32 ký tự, dấu chấm, rồi khóa dạng base64
+          KHOA=$(printf %s "$KHOA" | tr -d '[:space:]')
+          export KHOA_MAT_KHAU="${KHOA%%.*}"
+          if [ "${#KHOA_MAT_KHAU}" -ne 32 ]; then echo "::error::Nội dung KHOA_KY không đúng, hãy dán lại"; exit 1; fi
+          echo "::add-mask::$KHOA_MAT_KHAU"
+          printf %s "${KHOA#*.}" | base64 -d > "$RUNNER_TEMP/khoa.p12"
           TEN=$(keytool -list -keystore "$RUNNER_TEMP/khoa.p12" -storetype PKCS12 -storepass:env KHOA_MAT_KHAU | grep PrivateKeyEntry | head -1 | cut -d, -f1)
           jarsigner -keystore "$RUNNER_TEMP/khoa.p12" -storetype PKCS12 -storepass:env KHOA_MAT_KHAU app-release.aab "$TEN"
           rm "$RUNNER_TEMP/khoa.p12"
