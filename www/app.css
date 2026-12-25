@@ -37,7 +37,7 @@ input {
   color: var(--chu); background: var(--o); border: 1px solid var(--vien); border-radius: 10px;
 }
 .chon { display: flex; gap: 8px; margin-top: 10px; }
-.chon button { flex: 1; height: 44px; border-radius: 10px; background: var(--o); font-weight: 600; }
+.chon button { flex: 1 1 auto; padding: 0 6px; font-size: 15px; height: 44px; border-radius: 10px; background: var(--o); font-weight: 600; }
 .chon button[aria-pressed=true] { background: var(--xanh); }
 .chon .noi[aria-pressed=true] { background: var(--cam); }
 
@@ -61,6 +61,31 @@ nav svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-wi
 
 .t { border: 2px solid var(--gia); border-radius: 8px; display: block; object-fit: cover; background: var(--o); }
 .g1 { --gia: #9aa3ad; } .g2 { --gia: #2fae5d; } .g3 { --gia: #3b8fe0; } .g4 { --gia: #c44fd6; } .g5 { --gia: #e8b23a; } .g7 { --gia: #f0603a; }
+
+/* bảng hạng */
+.xu { font-size: 13px; font-weight: 700; white-space: nowrap; color: #ffd479; }
+.xu.tang { color: #6fe08f; } .xu.giam { color: #ff8b8b; }
+.bac { margin: 6px 0 24px; }
+.bac h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 16px; font-weight: 600; }
+.bac h2 span { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; font-size: 22px; font-weight: 800; color: #151a24; background: linear-gradient(145deg, #fff8, #fff0 60%), var(--bac); box-shadow: 0 0 18px color-mix(in srgb, var(--bac) 40%, transparent); }
+.bac h2 i { font: 13px system-ui, sans-serif; color: var(--mo); margin-left: auto; }
+.bS { --bac: #ffc94d; } .bA { --bac: #b993ff; } .bB { --bac: #74b4ff; } .bC, .bD { --bac: #8fa3bf; } .bX { --bac: #ff9d6b; }
+.bac > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.bS > div, .bA > div, .bX > div { grid-template-columns: repeat(2, 1fr); }
+.the { position: relative; display: flex; align-items: flex-end; min-width: 0; height: 104px; border-radius: 14px; overflow: hidden; background: var(--o); box-shadow: inset 0 0 0 1px #fff2; }
+.bS .the { height: 136px; } .bA .the { height: 122px; } .bX .the { height: 100px; }
+.the .nen { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 88% 0; }
+.the::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(to top, #0d1119f2 8%, #0d1119b0 38%, #0d111900 72%); }
+.the::after { content: ""; position: absolute; inset: 0; z-index: 3; border-radius: inherit; border: 1px solid color-mix(in srgb, var(--bac) 45%, transparent); pointer-events: none; }
+.bS .the::after { border: 2px solid var(--bac); }
+.the .xu { position: absolute; top: 7px; left: 7px; z-index: 2; padding: 3px 7px; border-radius: 99px; font-size: 11px; line-height: 1.2; background: #0d1119d9; }
+.the .chu { position: relative; z-index: 2; min-width: 0; width: 100%; padding: 8px 9px; line-height: 1.2; }
+.the b { display: block; font-size: 14px; overflow-wrap: anywhere; }
+.bS .the b, .bA .the b { font-size: 17px; }
+.the small { display: block; margin-top: 2px; font-size: 12px; color: #d3d9e4; }
+.mon { display: flex; gap: 4px; margin-top: 6px; }
+.mon img { width: 24px; height: 24px; border-radius: 6px; }
+@media (min-width: 560px) { .bB > div, .bC > div, .bD > div { grid-template-columns: repeat(4, 1fr); } .bX > div { grid-template-columns: repeat(3, 1fr); } }
 
 /* chi tiết đội hình */
 .cap { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 12px 0; }

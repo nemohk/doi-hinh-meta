@@ -1,12 +1,13 @@
 // Lưu app và dữ liệu vào máy để xem được khi mất mạng.
-const KHO = "tft-8";
+const KHO = "tft-9";
 const VO = ["./", "app.css", "app.js", "manifest.webmanifest", "icon-192.png", "du_lieu/meta.json"];
 
 self.addEventListener("install", e => e.waitUntil((async () => {
   const k = await caches.open(KHO);
   await k.addAll(VO.map(u => new Request(u, { cache: "reload" })));
   const d = await (await k.match("du_lieu/meta.json")).json();
-  const anh = [...Object.keys(d.tuong).map(u => `anh/champions_${u}.webp`), ...Object.keys(d.do).map(m => `anh/items_${m}.webp`)];
+  const anh = [...Object.keys(d.tuong).map(u => `anh/champions_${u}.webp`), ...Object.keys(d.do).map(m => `anh/items_${m}.webp`),
+    ...(d.bang_hang || []).map(b => `anh/ngang_${b.tuong}.webp`)];
   await Promise.allSettled(anh.map(u => k.add(u)));
   self.skipWaiting();
 })()));

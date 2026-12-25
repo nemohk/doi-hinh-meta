@@ -9,7 +9,7 @@ const nghin = x => String(x).replace(/\B(?=(\d{3})+$)/g, ".");
 const gon = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/['’.]/g, "");
 const anh = (loai, ma) => `anh/${loai}_${encodeURIComponent(ma)}.webp`;
 
-let D, capXem = {}, chiNoi = false, tim = { doi: "", tuong: "", do: "", "tao-tac": "" }, cuon = {}, truoc = "";
+let D, capXem = {}, kieu = "tat", tim = { doi: "", tuong: "", do: "", "tao-tac": "" }, cuon = {}, truoc = "";
 
 const hinhTuong = (u, co) => `<img class="t g${D.tuong[u].gia}" src="${anh("champions", u)}" width="${co}" height="${co}" alt="${esc(D.tuong[u].ten)}" loading="lazy">`;
 const hangDo = ds => `<div class="do">${ds.map(m =>
@@ -33,16 +33,40 @@ const dauCon = (ten, phu, muc) => {
 };
 
 // --- danh sách ---
+const DAU = { tang: ["▲", "Mạnh lên"], giam: ["▼", "Yếu đi"], moi: ["+", "Mới vào bảng"] };
+const xuHuong = (d, chu) => DAU[d] ? `<span class="xu ${d}"${chu ? "" : ` role="img" aria-label="${DAU[d][1]}"`}>${DAU[d][0]}${chu ? " " + DAU[d][1] : ""}</span>` : "";
+const BAC = { S: "Mạnh nhất", A: "Rất mạnh", B: "Ổn", C: "Kém hơn", D: "Yếu", X: "Tình huống" };
+function theBac(b) {
+  const x = D.doi.find(x => x.ten === b.doi), ds = x?.cap[x.chuan].he || [], ten = h => h.replace(/^\d+ /, "");
+  // Hệ chính: hệ có trong tên bài, rồi tới hệ của chính tướng này
+  const he = ds.find(h => x.ten.includes(ten(h))) || ds.find(h => D.tuong[b.tuong].he.includes(ten(h))) || ds[0] || D.tuong[b.tuong].he[0] || "";
+  const lon = b.hang === "S" || b.hang === "A", do_ = lon && x?.do[b.tuong] || [];
+  return `<a class="the" href="${x ? linkDoi(x) : "#/tuong/" + b.tuong}"><img class="nen" src="${anh("ngang", b.tuong)}" alt="" loading="lazy">
+    ${b.hang === "X" ? `<span class="xu muc">Hạng ${esc(b.dau)}</span>` : xuHuong(b.dau, lon)}
+    <span class="chu"><b>${esc(D.tuong[b.tuong].ten)}</b><small>${b.hang === "X" ? b.loi ? "Lõi: " + esc(b.loi) : esc(he) : esc(he) + (lon && x ? ` · ${x.roll ? "roll" : "lên"} ${x.cap_roll}` : "")}</small>
+    ${do_.length ? `<span class="mon">${do_.map(m => `<img src="${anh("items", m)}" alt="${esc(D.do[m])}" loading="lazy">`).join("")}</span>` : ""}</span></a>`;
+}
+function veBangHang(q) {
+  const hop = b => gon(D.tuong[b.tuong].ten + " " + b.doi + " " + b.loi).includes(q);
+  const hang = Object.keys(BAC).map(h => [h, D.bang_hang.filter(b => b.hang === h && hop(b))]).filter(([, ds]) => ds.length);
+  $("#trang").innerHTML = hang.length ? `${hang.map(([h, ds]) => `<section class="bac b${h}"><h2><span>${h}</span>${BAC[h]}<i>${ds.length} bài</i></h2>
+    ${h === "X" ? `<p class="mo">Chỉ chơi khi có đúng lõi hoặc ấn. Hạng ghi trên ảnh là độ mạnh khi đã có đủ.</p>` : ""}<div>${ds.map(theBac).join("")}</div></section>`).join("")}
+    <p class="mo">${["tang", "giam", "moi"].map(d => xuHuong(d, true)).join(" &nbsp; ")}</p>
+    <p class="mo">Bảng này do người viết hướng dẫn chấm, nên có thể khác điểm tính theo số trận ở mục Tất cả.</p>${CHAN}`
+    : `<p class="trong">Không tìm thấy đội hình.</p>`;
+}
 const DS = {
   doi() {
     const q = gon(tim.doi.trim());
+    if (kieu === "hang") return veBangHang(q);
+    const chiNoi = kieu === "noi";
     let ds = chiNoi ? D.doi.filter(x => x.ly_do.length).sort((a, b) => b.nong - a.nong) : D.doi;
     ds = ds.filter(x => gon(x.ten).includes(q) || Object.keys(x.cap[x.chuan]?.tuong || {}).some(u => gon(D.tuong[u].ten).includes(q)));
     $("#trang").innerHTML = ds.map(x => {
-      const d = x.doi, doi = d === "moi" ? "MỚI" : d ? (d > 0 ? "▲" : "▼") + so(Math.abs(d)) : "";
+      const dau = x.dau || (x.doi === "moi" ? "moi" : "");
       return `<a class="doi s${x.sao}" href="${linkDoi(x)}"><b>${esc(x.ten)}${x.can.length ? " *" : ""}</b><span class="diem">${so(x.diem)}</span>
         <div><span class="sao" aria-label="${x.sao} sao">${"★".repeat(x.sao)}</span><div class="anh-nho">${Object.keys(x.do).slice(0, 5).map(u => hinhTuong(u, 34)).join("")}</div></div>
-        <div class="phai">${doi ? `<div>${doi}</div>` : ""}${x.roll ? "Roll" : "Lên"} cấp ${x.cap_roll}</div>
+        <div class="phai">${dau ? `<div>${xuHuong(dau, true)}</div>` : ""}${x.roll ? "Roll" : "Lên"} cấp ${x.cap_roll}</div>
         ${x.ly_do.length ? `<div class="nhan-noi">Đang nổi: ${esc(x.ly_do.join("; "))}</div>` : ""}</a>`;
     }).join("") + (ds.length ? `<p class="mo">* Chỉ nên chơi khi có đúng lõi hoặc ấn.</p>${CHAN}`
       : `<p class="trong">${chiNoi && !q ? "Hôm nay chưa có bài nào nổi." : "Không tìm thấy đội hình."}</p>`);
@@ -175,8 +199,10 @@ function ve() {
   else {
     if (m === "doi") {
       const n = D.doi.filter(x => x.ly_do.length).length;
-      dauMuc("Đội hình", "doi", "Tìm đội hình hoặc tướng", `<div class="chon"><button aria-pressed="${!chiNoi}">Tất cả (${D.doi.length})</button><button class="noi" aria-pressed="${chiNoi}">Đang nổi (${n})</button></div>`);
-      document.querySelectorAll(".chon button").forEach((b, i) => b.onclick = () => { chiNoi = !!i; ve(); scrollTo(0, 0); });
+      const nut = [["tat", `Tất cả (${D.doi.length})`], ...(D.bang_hang?.length ? [["hang", "Bảng hạng"]] : []), ["noi", `Đang nổi (${n})`]];
+      if (!nut.some(([k]) => k === kieu)) kieu = "tat";
+      dauMuc("Đội hình", "doi", "Tìm đội hình hoặc tướng", `<div class="chon">${nut.map(([k, t]) => `<button class="${k === "noi" ? "noi" : ""}" data-kieu="${k}" aria-pressed="${k === kieu}">${t}</button>`).join("")}</div>`);
+      document.querySelectorAll("[data-kieu]").forEach(b => b.onclick = () => { kieu = b.dataset.kieu; ve(); scrollTo(0, 0); });
     } else dauMuc(...{ tuong: ["Tướng", m, "Tìm tướng hoặc tộc hệ"], do: ["Đồ", m, "Tìm đồ"], "tao-tac": ["Top đồ tạo tác", m, "Tìm đồ tạo tác hoặc tướng"] }[m]);
     DS[m]();
   }
