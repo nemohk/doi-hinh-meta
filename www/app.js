@@ -120,10 +120,10 @@ function veTuong(u) {
   dauCon(esc(t.ten), `${t.gia} vàng · ${esc(t.he.join(", "))}`, "tuong");
   const bai = D.doi.filter(x => u in (x.cap[x.chuan]?.tuong || {}));
   $("#trang").innerHTML = `${t.mo_khoa ? `<div class="khung"><b>Mở khóa:</b> ${esc(t.mo_khoa)}.</div>` : ""}
-    <h2>Bộ đồ có hạng tốt nhất</h2>
-    ${t.bo_do.map(b => `<div class="khung">${hangDo(b.do)}<div class="so"><span>Hạng TB <b>${so(b.hang, 2)}</b></span>${b.top4 ? `<span>Top 4 <b>${so(b.top4)}%</b></span>` : ""}<span><b>${nghin(b.tran)}</b> trận</span></div></div>`).join("")
+    ${t.bo_do.length ? "" : "<h2>Bộ đồ</h2>"}
+    ${t.bo_do.map((b, i) => `${["<h2>Bộ đồ core</h2>", "<h2>Có thể dùng</h2>"][i] || ""}<div class="khung${i ? "" : " core"}">${hangDo(b.do)}<div class="so"><span>Hạng TB <b>${so(b.hang, 2)}</b></span>${b.top4 ? `<span>Top 4 <b>${so(b.top4)}%</b></span>` : ""}<span><b>${nghin(b.tran)}</b> trận</span></div></div>`).join("")
       || `<p class="mo">Trang thống kê chưa có đủ số liệu cho tướng này.</p>${D.doi.filter(x => u in x.do).map(x => `<p>Trong bài ${esc(x.ten)}:</p><div class="khung">${hangDo(x.do[u])}</div>`).join("")}`}
-    <p class="mo">Hạng trung bình càng thấp càng tốt. Bộ đồ đi cùng tướng nhiều sao thường có hạng đẹp hơn, nên hãy xem cả số trận.</p>
+    <p class="mo">Core là bộ mạnh nhất trong các bộ được dùng nhiều nhất. Hạng trung bình càng thấp càng tốt. Bộ đồ đi cùng tướng nhiều sao thường có hạng đẹp hơn, nên hãy xem cả số trận.</p>
     ${t.tao_tac?.length ? `<h2>Đồ tạo tác hợp nhất</h2>${t.tao_tac.map(v => `<a class="khung tt" href="${linkTT(v.do)}"><img class="vuong" src="${anh("items", v.do)}" width="44" height="44" alt="" loading="lazy">
       <div><b>${esc(D.do[v.do])}</b><div class="so"><span>Hạng TB <b>${so(v.hang, 2)}</b></span>${hon(v)}<span><b>${nghin(v.tran)}</b> trận</span></div></div></a>`).join("")}
     <p class="mo">"Tốt hơn", "kém" là so với hạng trung bình của ${esc(t.ten)} khi đủ ba món.</p>` : ""}
@@ -137,7 +137,7 @@ function veDo(ten, muc = "do") {
   const tt = (D.tao_tac || []).find(b => D.do[b.do] === ten);
   $("#trang").innerHTML = `<div class="hang"><img class="vuong" src="${anh("items", v.ma)}" width="64" height="64" alt="">${tt
       ? `<div class="so"><span>Hạng TB<br><b>${so(tt.hang, 2)}</b></span><span>Top 4<br><b>${so(tt.top4)}%</b></span><span>Lượt dùng<br><b>${nghin(tt.tran)}</b></span></div>`
-      : `<p class="mo">Bộ đồ có món này trong nhóm tốt nhất của từng tướng, xếp theo hạng trung bình.</p>`}</div>
+      : `<p class="mo">Bộ đồ đề xuất có món này của từng tướng, xếp theo hạng trung bình.</p>`}</div>
     ${tt ? `<h2>Tướng cầm hợp nhất</h2>${tt.hop.map(h => `<a class="khung tt" href="#/tuong/${h.tuong}">${hinhTuong(h.tuong, 48)}<div><b>${esc(D.tuong[h.tuong].ten)}</b>
       <div class="so"><span>Hạng TB <b>${so(h.hang, 2)}</b></span>${hon(h)}<span><b>${nghin(h.tran)}</b> trận</span></div></div></a>`).join("") || `<p class="mo">Chưa có tướng nào cầm món này tốt hơn mức thường.</p>`}
       <p class="mo">"Tốt hơn", "kém" là so với hạng trung bình của chính tướng đó khi đủ ba món. Ít trận thì bị trừ bớt khi xếp.</p>` : ""}

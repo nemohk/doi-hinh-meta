@@ -88,6 +88,8 @@ a.luc { background: var(--gia); }
 .so { display: flex; gap: 16px; font-size: 14px; margin-top: 10px; color: var(--mo); }
 .so b { color: var(--chu); }
 
+.core { border: 2px solid #ffc94d; }
+
 /* đồ tạo tác */
 .tt { display: flex; align-items: center; gap: 10px; }
 .tt > div:not(.phai) { flex: 1; min-width: 0; }

@@ -1,5 +1,5 @@
 // Lưu app và dữ liệu vào máy để xem được khi mất mạng.
-const KHO = "tft-6";
+const KHO = "tft-7";
 const VO = ["./", "app.css", "app.js", "manifest.webmanifest", "icon-192.png", "du_lieu/meta.json"];
 
 self.addEventListener("install", e => e.waitUntil((async () => {
