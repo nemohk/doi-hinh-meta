@@ -360,8 +360,7 @@ def main():
                 tuong=o, ma="02" + "".join(ma[u] for u in ds).ljust(30, "0") + tho["tft_set"],
                 ghi=loi_nhan(cap, x, ds, chuan, tuong),
                 he=[f"{n} {ten_viet[h]}" for h, n in toc_he(ds, tuong, so_sao if cap >= len(chuan) else {}) if h in ten_viet])
-        x["phu"] = dict(chinh=chinh, tranh=8 * so["count"] / tong_ba, he=toc_he(chuan, tuong, so_sao),
-                        khac=[f"• {n}: hạng {c_['hang']}" for n, c_ in (("TFT Academy", ac), ("TFT Flex", fl)) if c_])
+        x["phu"] = dict(chinh=chinh, tranh=8 * so["count"] / tong_ba, he=toc_he(chuan, tuong, so_sao))
         if ten in ra:  # hai biến thể cùng tên: thêm tướng cầm đồ hoặc tướng chỉ bài này có
             khac = [u for u in [*do, *chuan] if u not in ten_tuong[:2] and u not in ra[ten]["cap"][ra[ten]["chuan"]]["tuong"]]
             if khac:
@@ -377,8 +376,6 @@ def main():
         chung = [y["ten"] for y in sorted(doi, key=lambda y: -y["phu"]["tranh"]) if y is not x
                  and y["phu"]["tranh"] >= .1 and len(set(x["ba_sao"]) & set(y["ba_sao"])) >= 2]
         x["luu_y"] = luu_y.viet(x, tuong, p["he"], p["chinh"], ten_do, manh, p["tranh"], chung)
-        if p["khac"]:
-            x["luu_y"].append(["Trang khác chấm", "\n".join(p["khac"])])
     for x in doi:
         del x["phu"]
 
